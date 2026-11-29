@@ -82,7 +82,8 @@ watch:
 
 The command receives `$PILE_TITLE`, `$PILE_MESSAGE` (the PR title), `$PILE_URL`,
 `$PILE_NUMBER` and `$PILE_EVENTS`. Quote these variables; keep remote text out
-of the command itself.
+of the command itself. Multiplexers may not pass OSC 9 through, so use a command
+notifier there.
 
 `$PILE_EVENTS` lists what changed as comma-separated keys, in the order the
 title names them. Match on these keys, not on the title's wording, which can
@@ -109,7 +110,7 @@ case ",$PILE_EVENTS," in
   *,approved,*)  icon=approved.png ;;
   *)             icon=pile.png ;;
 esac
-``` Multiplexers may not pass OSC 9 through, so use a command notifier there.
+```
 
 ## The default rules
 
