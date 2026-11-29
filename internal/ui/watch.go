@@ -151,6 +151,7 @@ type notice struct {
 	url    string
 	title  string
 	text   string
+	events string
 }
 
 func (m Model) applyWatch(msg watchMsg) (Model, tea.Cmd) {
@@ -179,7 +180,7 @@ func (m Model) applyWatch(msg watchMsg) (Model, tea.Cmd) {
 		if events := watchEvents(e.pr, now); len(events) > 0 {
 			e.unseen = true
 			news = append(news, notice{number: key.Number, url: now.URL, title: terminalText(now.Title),
-				text: m.prRef(e.pr) + " " + strings.Join(events, ", ")})
+				text: m.prRef(e.pr) + " " + eventTexts(events), events: eventKeys(events)})
 		}
 		// mergeable is UNKNOWN while GitHub recomputes it, so a flip through
 		// UNKNOWN is not a change; keep the last answer it actually gave.
@@ -222,17 +223,40 @@ func (m Model) applyWatch(msg watchMsg) (Model, tea.Cmd) {
 	return m, tea.Batch(poll, m.notify(news))
 }
 
+// watchEvent pairs the text a person reads with a key a notify command can
+// match on, so scripts do not depend on the wording.
+type watchEvent struct {
+	key  string
+	text string
+}
+
+func eventKeys(events []watchEvent) string {
+	keys := make([]string, len(events))
+	for i, e := range events {
+		keys[i] = e.key
+	}
+	return strings.Join(keys, ",")
+}
+
+func eventTexts(events []watchEvent) string {
+	texts := make([]string, len(events))
+	for i, e := range events {
+		texts[i] = e.text
+	}
+	return strings.Join(texts, ", ")
+}
+
 // watchEvents is what a person would want to be told about the move from was
 // to now. CI reports its outcome, not each check: the first failure, or
 // everything passing, the same moments gh pr checks --watch --fail-fast exits.
-func watchEvents(was github.PR, now github.Watched) []string {
+func watchEvents(was github.PR, now github.Watched) []watchEvent {
 	switch now.State {
 	case "MERGED":
-		return []string{"merged"}
+		return []watchEvent{{"merged", "merged"}}
 	case "CLOSED":
-		return []string{"closed"}
+		return []watchEvent{{"closed", "closed"}}
 	}
-	var events []string
+	var events []watchEvent
 	if out := ciOutcome(now.PR); out != ciOutcome(was) {
 		switch out {
 		case "failed":
@@ -240,33 +264,33 @@ func watchEvents(was github.PR, now github.Watched) []string {
 			if len(now.FailedGates) > 0 {
 				text += ": " + terminalText(now.FailedGates[0])
 			}
-			events = append(events, text)
+			events = append(events, watchEvent{"ci_failed", text})
 		case "passed":
-			events = append(events, "CI passed")
+			events = append(events, watchEvent{"ci_passed", "CI passed"})
 		case "cancelled":
-			events = append(events, "CI cancelled")
+			events = append(events, watchEvent{"ci_cancelled", "CI cancelled"})
 		}
 	}
 	if now.Review != was.Review {
 		switch now.Review {
 		case "APPROVED":
-			events = append(events, "approved")
+			events = append(events, watchEvent{"approved", "approved"})
 		case "CHANGES_REQUESTED":
-			events = append(events, "changes requested")
+			events = append(events, watchEvent{"changes_requested", "changes requested"})
 		}
 	}
 	if knownMergeable(was.Mergeable) && knownMergeable(now.Mergeable) && was.Mergeable != now.Mergeable {
 		if now.Mergeable == "CONFLICTING" {
-			events = append(events, "conflicts")
+			events = append(events, watchEvent{"conflicts", "conflicts"})
 		} else {
-			events = append(events, "conflicts cleared")
+			events = append(events, watchEvent{"conflicts_cleared", "conflicts cleared"})
 		}
 	}
 	// Only once it is the last thing left, so the news is "update and merge",
 	// not a running commentary on a PR that is nowhere near ready.
 	if knownMergeState(was.MergeState) && was.MergeState != "BEHIND" && now.MergeState == "BEHIND" &&
 		!now.IsDraft && waitsOnlyOnUpdate(now.PR) {
-		events = append(events, "out of date with "+terminalText(now.BaseRefName))
+		events = append(events, watchEvent{"behind", "out of date with " + terminalText(now.BaseRefName)})
 	}
 	return events
 }

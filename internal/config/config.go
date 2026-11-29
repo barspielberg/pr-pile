@@ -148,8 +148,8 @@ type Watch struct {
 	// default, OSC 9 to the terminal), command or none.
 	Notify string `yaml:"notify"`
 	// Command runs through sh -c for notify: command, with the change in
-	// PILE_TITLE, PILE_MESSAGE, PILE_URL and PILE_NUMBER rather than in the
-	// command text, since titles are remote text.
+	// PILE_TITLE, PILE_MESSAGE, PILE_URL, PILE_NUMBER and PILE_EVENTS rather
+	// than in the command text, since titles are remote text.
 	Command string `yaml:"command"`
 }
 

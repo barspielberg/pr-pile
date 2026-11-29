@@ -80,9 +80,36 @@ watch:
   command: herdr notification show "$PILE_TITLE" --body "$PILE_MESSAGE"
 ```
 
-The command receives `$PILE_TITLE`, `$PILE_MESSAGE` (the PR title), `$PILE_URL`
-and `$PILE_NUMBER`. Quote these variables; keep remote text out of the command
-itself. Multiplexers may not pass OSC 9 through, so use a command notifier there.
+The command receives `$PILE_TITLE`, `$PILE_MESSAGE` (the PR title), `$PILE_URL`,
+`$PILE_NUMBER` and `$PILE_EVENTS`. Quote these variables; keep remote text out
+of the command itself.
+
+`$PILE_EVENTS` lists what changed as comma-separated keys, in the order the
+title names them. Match on these keys, not on the title's wording, which can
+change:
+
+| key | when | title text |
+| --- | --- | --- |
+| `merged` | The PR was merged. Sent alone. | `merged` |
+| `closed` | The PR was closed without merging. Sent alone. | `closed` |
+| `ci_failed` | A check failed, even while others still run. | `CI failed: <first failed check>` |
+| `ci_passed` | Every check passed. | `CI passed` |
+| `ci_cancelled` | The run was cancelled. | `CI cancelled` |
+| `approved` | The review decision became approved. | `approved` |
+| `changes_requested` | A reviewer requested changes. | `changes requested` |
+| `conflicts` | The PR now conflicts with its base. | `conflicts` |
+| `conflicts_cleared` | The conflicts are resolved. | `conflicts cleared` |
+| `behind` | Out of date with its base, and that is the only thing left before merging. Not sent for drafts. | `out of date with <base>` |
+
+For example, to pick an icon per change:
+
+```sh
+case ",$PILE_EVENTS," in
+  *,ci_failed,*) icon=failed.png ;;
+  *,approved,*)  icon=approved.png ;;
+  *)             icon=pile.png ;;
+esac
+``` Multiplexers may not pass OSC 9 through, so use a command notifier there.
 
 ## The default rules
 
