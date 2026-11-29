@@ -54,9 +54,20 @@ func TestWatchEvents(t *testing.T) {
 		{"merged wins over the rest", github.Watched{PR: with(func(p *github.PR) { p.CIState = "SUCCESS" }), State: "MERGED"}, "merged"},
 		{"several at once", open(with(func(p *github.PR) { p.CIState = "SUCCESS"; p.Review = "APPROVED" })), "CI passed, approved"},
 	} {
-		if got := strings.Join(watchEvents(base, tc.now), ", "); got != tc.want {
+		if got := eventTexts(watchEvents(base, tc.now)); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Keys are what a notify script matches on, so they stay put when the text
+// gains detail such as the failed gate.
+func TestWatchEventKeys(t *testing.T) {
+	was := github.PR{Repo: testRepo, CIState: "PENDING", Mergeable: "MERGEABLE"}
+	now := open(github.PR{Repo: testRepo, CIState: "FAILURE", FailedGates: []string{"lint"},
+		Review: "CHANGES_REQUESTED", Mergeable: "CONFLICTING"})
+	if got := eventKeys(watchEvents(was, now)); got != "ci_failed,changes_requested,conflicts" {
+		t.Errorf("keys %q", got)
 	}
 }
 
@@ -168,12 +179,12 @@ func TestNotifyNoneSendsNothing(t *testing.T) {
 // The command gets the change in its environment, never in its text.
 func TestNotifyCommandGetsTheChangeInEnv(t *testing.T) {
 	out := t.TempDir() + "/out"
-	n := notice{number: 7, url: "https://x/7", title: "$(touch pwned) title", text: "#7 merged"}
-	if err := sendNotice("command", `printf '%s|%s|%s|%s' "$PILE_TITLE" "$PILE_MESSAGE" "$PILE_URL" "$PILE_NUMBER" > `+out, n); err != nil {
+	n := notice{number: 7, url: "https://x/7", title: "$(touch pwned) title", text: "#7 merged", events: "merged"}
+	if err := sendNotice("command", `printf '%s|%s|%s|%s|%s' "$PILE_TITLE" "$PILE_MESSAGE" "$PILE_URL" "$PILE_NUMBER" "$PILE_EVENTS" > `+out, n); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(out)
-	if string(got) != "pile: #7 merged|$(touch pwned) title|https://x/7|7" {
+	if string(got) != "pile: #7 merged|$(touch pwned) title|https://x/7|7|merged" {
 		t.Errorf("env %q", got)
 	}
 }
@@ -314,7 +325,7 @@ func TestWatchEventsOutOfDate(t *testing.T) {
 		{"from unknown is not a change", with(func(p *github.PR) { p.MergeState = "UNKNOWN" }), with(behind), ""},
 		{"already behind", with(behind), with(behind), ""},
 	} {
-		if got := strings.Join(watchEvents(tc.was, open(tc.now)), ", "); got != tc.want {
+		if got := eventTexts(watchEvents(tc.was, open(tc.now))); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}

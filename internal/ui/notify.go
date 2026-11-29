@@ -25,7 +25,7 @@ var sendNotice = func(how, command string, n notice) error {
 		cmd := exec.Command("sh", "-c", command)
 		cmd.Env = append(os.Environ(),
 			"PILE_TITLE="+title, "PILE_MESSAGE="+n.title,
-			"PILE_URL="+n.url, fmt.Sprintf("PILE_NUMBER=%d", n.number))
+			"PILE_URL="+n.url, fmt.Sprintf("PILE_NUMBER=%d", n.number), "PILE_EVENTS="+n.events)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			if last := lastLine(string(out)); last != "" {
 				return fmt.Errorf("%s", last)
