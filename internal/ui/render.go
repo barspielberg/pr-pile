@@ -22,37 +22,11 @@ var (
 	accentStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
 )
 
-// selBg is the selected-row fill: ANSI 8, so it resolves through the user's
-// own theme like every other colour on the board.
-//
-// It used to be cube 237, chosen because index 8 is nominally "bright black" --
-// a mid grey, and mid grey is the worst possible backdrop for foreground
-// colours (only 39 of the 216 cube colours clear 3:1 against it). That
-// reasoning is sound for a theme where 8 really is mid grey, and wrong for the
-// many themes where it is not: Catppuccin Mocha renders 8 as #585b70, a tinted
-// dark, on a #1e1e2e background.
-//
-// Measured in that theme, every foreground on a selected row over ANSI 8:
-//
-//	title (default fg)        4.62:1
-//	type + number (ANSI 4)    3.17:1
-//	passing / approved (2)    4.49:1
-//	running / required (3)    5.25:1
-//	failing / conflict (1)    2.88:1   <- the floor
-//	muted author / age       ~2.54:1   <- approximate, see below
-//
-// The two below 3:1 are the accepted cost. Both clear 2:1, and status is glyph
-// shape first with colour as reinforcement (visual-spec.md §3.2), so neither is the
-// sole carrier of anything. The muted figure is an estimate: SGR 2 has no
-// specified blend ratio, modelled here as ~55% foreground over the fill.
-//
-// This is theme-dependent by construction, which is the trade. visual-spec.md §3.4
-// has the cross-theme table -- it measures well in Mocha and Tokyo Night and
-// poorly in Gruvbox and Solarized. Check that table before concluding a
-// contrast complaint is a bug in this line.
-//
-// No foreground is forced on the selected row, so it keeps its own.
-var selBg = lipgloss.Color("8")
+// ANSI 8 can be too close to the status colours, especially red and blue.
+var selBg = lipgloss.CompleteAdaptiveColor{
+	Dark:  lipgloss.CompleteColor{TrueColor: "#33415c", ANSI256: "8", ANSI: "8"},
+	Light: lipgloss.CompleteColor{TrueColor: "#dce6f5", ANSI256: "8", ANSI: "8"},
+}
 
 // hitStyle fills the runes a search matched, the way vim's Search group does --
 // a background fill, not an underline.

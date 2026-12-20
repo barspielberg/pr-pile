@@ -36,7 +36,7 @@ func (m Model) renderRow(r board.Row, selected, showAuthor bool) string {
 	// terminate an outer background part-way along the row.
 	paint := func(st lipgloss.Style) lipgloss.Style {
 		if selected {
-			return st.Background(selBg)
+			return st.Faint(false).Background(selBg)
 		}
 		return st
 	}
