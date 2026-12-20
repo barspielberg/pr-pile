@@ -312,6 +312,21 @@ func TestAgeColumnNeverExceedsItsBudget(t *testing.T) {
 	}
 }
 
+func TestSelectedRowContrast(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	defer lipgloss.SetColorProfile(termenv.Ascii)
+	defer lipgloss.SetHasDarkBackground(lipgloss.HasDarkBackground())
+
+	m := loaded(t, 120, 20, []github.PR{{Repo: testRepo, Number: 1, Title: "fix(api): retry", UpdatedAt: time.Now()}}, nil)
+	for dark, fill := range map[bool]string{true: "48;2;51;65;92", false: "48;2;220;230;245"} {
+		lipgloss.SetHasDarkBackground(dark)
+		row := m.renderRow(m.board.Sections()[0].Rows[0], true, true)
+		if !strings.Contains(row, fill) || strings.Contains(row, "\x1b[1;2;") {
+			t.Errorf("dark=%v: unexpected selection style: %q", dark, row)
+		}
+	}
+}
+
 // The selection background is the primary selection signal; the ▌ bar is the
 // second channel. A row built from per-cell styles loses an outer background
 // to the cells' own resets, so this asserts the fill actually survives.
